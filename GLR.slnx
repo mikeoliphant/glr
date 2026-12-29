@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="GLR/GLR.csproj" />
+  <Project Path="GLR.ConsoleApp/GLR.ConsoleApp.csproj" />
+  <Project Path="GLR.Tests/GLR.Tests.csproj" />
+</Solution>
