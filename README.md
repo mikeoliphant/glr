@@ -28,6 +28,7 @@ while (machine.Run() == StopReason.Input)
   the game is interpreted.
 - `Capture` takes a snapshot of a machine, and `Restore` sets it or another machine of the same game to it, for example to try something out
   in a copy. Snapshots share what didn't change, so they are quick and small.
+- `MachineState.ToBytes` and `FromBytes` keep a snapshot in a file, to go on in another run of the program exactly where it was.
 - `SeedRandom` makes the random numbers the same each time, for tests.
 
 `GLR.ConsoleApp` plays a game in the console:

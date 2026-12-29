@@ -37,6 +37,13 @@ namespace GLR
             d = other.d;
         }
 
+        /// <summary>All there is to it, to go on with the same numbers.</summary>
+        public uint[] State
+        {
+            get => [a, b, c, d];
+            set => (a, b, c, d) = (value[0], value[1], value[2], value[3]);
+        }
+
         public uint Next()
         {
             uint result = BitOperations.RotateLeft(b * 5, 7) * 9;

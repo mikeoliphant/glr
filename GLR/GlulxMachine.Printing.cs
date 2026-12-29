@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 
 namespace GLR
 {
@@ -16,6 +17,104 @@ namespace GLR
             Plain = 0xE0,
             Compressed = 0xE1,
             Uni = 0xE2,
+        }
+
+        /// <summary>
+        /// The text of a string in memory, without printing it. Null if it isn't a string, or if a function of the game prints a part of it.
+        /// </summary>
+        public string? ReadString(uint address)
+        {
+            StringBuilder text = new();
+
+            try
+            {
+                return ReadString(address, text, depth: 0) ? text.ToString() : null;
+            }
+            catch (GlulxException)
+            {
+                // it led out of memory
+                return null;
+            }
+        }
+
+        /// <returns>Whether all of it could be read.</returns>
+        private bool ReadString(uint address, StringBuilder text, int depth)
+        {
+            // a string can have others in it
+            const int MaxDepth = 10;
+
+            if (depth > MaxDepth)
+            {
+                return false;
+            }
+
+            switch ((StringKind)memory.ReadByte(address))
+            {
+                case StringKind.Plain:
+                    ReadCharacters(address + 1, isUni: false, text);
+
+                    return true;
+
+                case StringKind.Uni:
+                    ReadCharacters(address + 4, isUni: true, text);
+
+                    return true;
+
+                case StringKind.Compressed when stringTable != 0:
+                    return ReadCompressed(address + 1, text, depth);
+
+                default:
+                    return false;
+            }
+        }
+
+        private bool ReadCompressed(uint address, StringBuilder text, int depth)
+        {
+            StringNode root = Game.GetStringRoot(memory, stringTable);
+            StringNode node = root;
+
+            for (int bit = 0; ; bit++)
+            {
+                switch (node.Type)
+                {
+                    case StringNode.Branch:
+                        node = node.GetChild(memory, (memory.ReadByte(address + (uint)(bit / 8)) >> (bit % 8)) & 1);
+                        continue;
+
+                    case StringNode.End:
+                        return true;
+
+                    case StringNode.Character or StringNode.UniCharacter:
+                        GlkWindow.Append(text, node.Value);
+                        break;
+
+                    case StringNode.Characters or StringNode.UniCharacters:
+                        ReadCharacters(node.Content, node.Type == StringNode.UniCharacters, text);
+                        break;
+
+                    default:
+                        if (!ReadString(FindReferenced(node), text, depth + 1))
+                        {
+                            return false;
+                        }
+
+                        break;
+                }
+
+                // this one didn't take a bit
+                node = root;
+                bit--;
+            }
+        }
+
+        private void ReadCharacters(uint address, bool isUni, StringBuilder text)
+        {
+            uint size = isUni ? 4u : 1;
+
+            for (; (isUni ? memory.ReadWord(address) : memory.ReadByte(address)) is uint character and not 0; address += size)
+            {
+                GlkWindow.Append(text, character);
+            }
         }
 
         /// <returns>The next instruction.</returns>

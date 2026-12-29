@@ -77,6 +77,45 @@ namespace GLR
         /// <summary>A copy, for a machine with this memory.</summary>
         public virtual GlkStream Copy(GlulxMemory newMemory) => (GlkStream)MemberwiseClone();
 
+        /// <summary>Writes what a <see cref="MachineState"/> has of it, besides its numbers.</summary>
+        internal void Write(BinaryWriter writer)
+        {
+            writer.Write((byte)Kind);
+            writer.Write(ReadCount);
+            writer.Write(WriteCount);
+
+            WriteContents(writer);
+        }
+
+        /// <summary>Reads a stream. One of a window is attached to it.</summary>
+        internal static GlkStream Read(BinaryReader reader, List<GlkWindow> windows)
+        {
+            uint id = reader.ReadUInt32();
+            uint rock = reader.ReadUInt32();
+            StreamKind kind = (StreamKind)reader.ReadByte();
+            uint readCount = reader.ReadUInt32();
+            uint writeCount = reader.ReadUInt32();
+
+            GlkStream stream = kind switch
+            {
+                StreamKind.Window => windows.Find(window => window.Stream.Id == id)?.Stream ?? throw new FormatException("a window is missing."),
+                StreamKind.Memory => GlkMemoryStream.ReadContents(reader, id, rock),
+                StreamKind.Data => GlkDataStream.ReadContents(reader, id, rock),
+                _ => throw new FormatException("a stream in it is wrong."),
+            };
+
+            stream.ReadCount = readCount;
+            stream.WriteCount = writeCount;
+
+            return stream;
+        }
+
+        protected abstract StreamKind Kind { get; }
+
+        protected virtual void WriteContents(BinaryWriter writer)
+        {
+        }
+
         protected abstract void Write(uint character);
 
         protected virtual int Read() => End;
@@ -97,6 +136,13 @@ namespace GLR
         }
     }
 
+    internal enum StreamKind : byte
+    {
+        Window,
+        Memory,
+        Data,
+    }
+
     /// <summary>What is printed in a window.</summary>
     internal class GlkWindowStream : GlkStream
     {
@@ -109,6 +155,8 @@ namespace GLR
         }
 
         public GlkWindow Window => window;
+
+        protected override StreamKind Kind => StreamKind.Window;
 
         /// <summary>Another stream that gets a copy, such as a transcript.</summary>
         public GlkStream? Echo { get; set; }
@@ -160,6 +208,26 @@ namespace GLR
         }
 
         public override uint Position => position;
+
+        protected override StreamKind Kind => StreamKind.Memory;
+
+        protected override void WriteContents(BinaryWriter writer)
+        {
+            writer.Write(address);
+            writer.Write(length);
+            writer.Write(isUni);
+            writer.Write((int)mode);
+            writer.Write(position);
+            writer.Write(end);
+        }
+
+        /// <summary>Reads one that has no memory until it's copied to a machine.</summary>
+        public static GlkMemoryStream ReadContents(BinaryReader reader, uint id, uint rock) =>
+            new(id, rock, null!, reader.ReadUInt32(), reader.ReadUInt32(), reader.ReadBoolean(), (GlkFileMode)reader.ReadInt32())
+            {
+                position = reader.ReadUInt32(),
+                end = reader.ReadUInt32(),
+            };
 
         public override GlkStream Copy(GlulxMemory newMemory)
         {
@@ -255,6 +323,32 @@ namespace GLR
         private int CharacterSize => encoding == GlkEncoding.Words ? 4 : 1;
 
         public override uint Position => (uint)(position / CharacterSize);
+
+        protected override StreamKind Kind => StreamKind.Data;
+
+        protected override void WriteContents(BinaryWriter writer)
+        {
+            writer.WriteOptional(FileName);
+            writer.WriteBytes(Contents);
+            writer.Write((int)encoding);
+            writer.Write((int)mode);
+            writer.Write(position);
+            writer.Write(IsChanged);
+        }
+
+        public static GlkDataStream ReadContents(BinaryReader reader, uint id, uint rock)
+        {
+            string? fileName = reader.ReadOptionalString();
+            byte[] contents = reader.ReadBytes();
+
+            return new GlkDataStream(id, rock, fileName, contents, (GlkEncoding)reader.ReadInt32(), (GlkFileMode)reader.ReadInt32())
+            {
+                data = contents,
+                length = contents.Length,
+                position = reader.ReadInt32(),
+                IsChanged = reader.ReadBoolean(),
+            };
+        }
 
         public override GlkStream Copy(GlulxMemory newMemory)
         {

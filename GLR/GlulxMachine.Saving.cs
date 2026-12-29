@@ -16,6 +16,12 @@ namespace GLR
         private uint protectedStart;
         private uint protectedLength;
 
+        /// <summary>How often the game has gone back to a saved game in this machine. Undo doesn't count.</summary>
+        public int RestoreCount { get; private set; }
+
+        /// <summary>How often the game has started over in this machine.</summary>
+        public int RestartCount { get; private set; }
+
         /// <summary>
         /// The state of the game, from which it can go on later, in this machine or in others of the same <see cref="GlulxGame"/>. Not
         /// to be called while it runs.
@@ -80,14 +86,7 @@ namespace GLR
             protectedStart = state.ProtectedStart;
             protectedLength = state.ProtectedLength;
 
-            acceleratedFunctions.Clear();
-
-            foreach ((uint function, uint number) in state.AcceleratedFunctions)
-            {
-                acceleratedFunctions.Add(function, number);
-            }
-
-            accelerations = (byte[])state.Accelerations.Clone();
+            RestoreAccelerations(state);
             state.AccelerationParameters.CopyTo(accelerationParameters, 0);
 
             random.CopyFrom(state.Random);
@@ -106,6 +105,24 @@ namespace GLR
             else
             {
                 current = null;
+            }
+        }
+
+        private void RestoreAccelerations(MachineData state)
+        {
+            acceleratedFunctions.Clear();
+            accelerations = (byte[]?)state.Accelerations?.Clone() ?? [];
+
+            foreach ((uint function, uint number) in state.AcceleratedFunctions)
+            {
+                if (state.Accelerations != null)
+                {
+                    acceleratedFunctions.Add(function, number);
+                }
+                else
+                {
+                    SetAcceleration(function, number);
+                }
             }
         }
 
@@ -163,6 +180,7 @@ namespace GLR
 
             PutBackProtected(kept);
             Start();
+            RestartCount++;
         }
 
         private byte[] KeepProtected()
@@ -301,6 +319,7 @@ namespace GLR
             }
 
             Restore(state);
+            RestoreCount++;
 
             return true;
         }

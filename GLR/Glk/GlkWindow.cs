@@ -216,6 +216,88 @@ namespace GLR
             WasCleared = false;
         }
 
+        /// <summary>Writes what a <see cref="MachineState"/> has of it, besides its numbers and the windows around it.</summary>
+        internal virtual void Write(BinaryWriter writer)
+        {
+            writer.Write(Left);
+            writer.Write(Top);
+            writer.Write(Width);
+            writer.Write(Height);
+            writer.Write(WasCleared);
+
+            writer.WriteList(Text, run =>
+            {
+                writer.Write(run.Text);
+                writer.Write((int)run.Style);
+            });
+
+            writer.Write((int)style);
+
+            writer.WriteList(cells, cell =>
+            {
+                writer.Write(cell.Character);
+                writer.Write((byte)cell.Style);
+            });
+
+            writer.Write(cursorX);
+            writer.Write(cursorY);
+
+            writer.Write(LineRequest != null);
+
+            if (LineRequest != null)
+            {
+                writer.Write(LineRequest.Address);
+                writer.Write(LineRequest.MaxLength);
+                writer.Write(LineRequest.IsUni);
+                writer.Write(LineRequest.InitialText);
+            }
+
+            writer.Write(WantsKey);
+            writer.Write(WantsUniKey);
+            writer.Write(EchoesLines);
+            writer.WriteList(Terminators, writer.Write);
+        }
+
+        /// <summary>Reads a window. A pair doesn't have its windows yet: see <see cref="GlkPair.Attach"/>.</summary>
+        internal static GlkWindow Read(BinaryReader reader)
+        {
+            GlkWindowKind kind = (GlkWindowKind)reader.ReadInt32();
+            uint id = reader.ReadUInt32();
+            uint rock = reader.ReadUInt32();
+            uint streamId = reader.ReadUInt32();
+
+            GlkWindow window = kind == GlkWindowKind.Pair ? new GlkPair(id, streamId) : new GlkWindow(id, rock, kind, streamId);
+
+            window.ReadContents(reader);
+
+            return window;
+        }
+
+        protected virtual void ReadContents(BinaryReader reader)
+        {
+            Left = reader.ReadInt32();
+            Top = reader.ReadInt32();
+            Width = reader.ReadInt32();
+            Height = reader.ReadInt32();
+            WasCleared = reader.ReadBoolean();
+
+            runs = [.. reader.ReadList(() => new GlkRun(reader.ReadString(), (GlkStyle)reader.ReadInt32()))];
+            style = (GlkStyle)reader.ReadInt32();
+
+            cells = reader.ReadList(() => new Cell(reader.ReadUInt32(), (GlkStyle)reader.ReadByte()));
+            cursorX = reader.ReadInt32();
+            cursorY = reader.ReadInt32();
+
+            LineRequest = reader.ReadBoolean()
+                ? new GlkLineRequest(reader.ReadUInt32(), reader.ReadUInt32(), reader.ReadBoolean(), reader.ReadString())
+                : null;
+
+            WantsKey = reader.ReadBoolean();
+            WantsUniKey = reader.ReadBoolean();
+            EchoesLines = reader.ReadBoolean();
+            Terminators = reader.ReadList(reader.ReadUInt32);
+        }
+
         private void PutInGrid(uint character)
         {
             if (cursorX >= Width)
@@ -249,7 +331,7 @@ namespace GLR
             }
         }
 
-        private static void Append(StringBuilder text, uint character)
+        internal static void Append(StringBuilder text, uint character)
         {
             if (character < char.MaxValue && !char.IsSurrogate((char)character))
             {
@@ -295,6 +377,14 @@ namespace GLR
             Key = second;
         }
 
+        /// <summary>One without its windows, until <see cref="Attach"/>.</summary>
+        public GlkPair(uint id, uint streamId)
+            : base(id, 0, GlkWindowKind.Pair, streamId)
+        {
+            First = null!;
+            Second = null!;
+        }
+
         /// <summary>The one that gets the space that's left.</summary>
         public GlkWindow First { get; private set; }
 
@@ -312,6 +402,16 @@ namespace GLR
 
         /// <summary>Whether the second one is at the left or top.</summary>
         private static bool IsSecondBefore(uint method) => (method & DirectionMask) is LeftSide or AboveSide;
+
+        public void Attach(GlkWindow first, GlkWindow second, GlkWindow? key)
+        {
+            First = first;
+            Second = second;
+            Key = key;
+
+            first.Parent = this;
+            second.Parent = this;
+        }
 
         public GlkWindow GetSibling(GlkWindow child) => child == First ? Second : First;
 
@@ -354,6 +454,22 @@ namespace GLR
             First = copies[First];
             Second = copies[Second];
             Key = Key == null ? null : copies[Key];
+        }
+
+        internal override void Write(BinaryWriter writer)
+        {
+            base.Write(writer);
+
+            writer.Write(Method);
+            writer.Write(Size);
+        }
+
+        protected override void ReadContents(BinaryReader reader)
+        {
+            base.ReadContents(reader);
+
+            Method = reader.ReadUInt32();
+            Size = reader.ReadUInt32();
         }
 
         internal override void Arrange(int left, int top, int width, int height)

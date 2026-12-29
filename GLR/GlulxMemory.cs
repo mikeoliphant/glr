@@ -14,9 +14,9 @@ namespace GLR
         public const uint MaxSize = 0x40000000;
 
         private const int PageBits = 10;
-        private const int PageSize = 1 << PageBits;
+        public const int PageSize = 1 << PageBits;
 
-        private static readonly byte[] ZeroPage = new byte[PageSize];
+        public static readonly byte[] ZeroPage = new byte[PageSize];
 
         private readonly uint ramStart;
 
@@ -261,7 +261,7 @@ namespace GLR
             }
         }
 
-        private static int PageCount(uint size) => (int)((size + PageSize - 1) >> PageBits);
+        public static int PageCount(uint size) => (int)((size + PageSize - 1) >> PageBits);
 
         private static byte[] CopyPage(byte[] from, int start, int end)
         {

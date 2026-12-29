@@ -5,7 +5,7 @@ namespace GLR
     /// same as the one it's from. It never changes, and can be used for any number of machines, also on different threads.
     /// </summary>
     /// <remarks>It shares the memory that didn't change with other states, so it's quick to make and doesn't take much space.</remarks>
-    public class MachineState
+    public partial class MachineState
     {
         internal MachineState(GlulxGame game, MachineData data)
         {
@@ -42,7 +42,10 @@ namespace GLR
 
         public required KeyValuePair<uint, uint>[] AcceleratedFunctions { get; init; }
 
-        public required byte[] Accelerations { get; init; }
+        /// <summary>
+        /// The same by the functions' numbers, which are others in each run of the program. Null if it's from an earlier one.
+        /// </summary>
+        public required byte[]? Accelerations { get; init; }
 
         public required uint[] AccelerationParameters { get; init; }
 

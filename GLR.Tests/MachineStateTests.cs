@@ -98,6 +98,51 @@ namespace GLR.Tests
             Assert.Throws<ArgumentException>(() => new GlulxMachine(other).Restore(Start(ExecutionMode.Interpret).Capture()));
         }
 
+        /// <summary>As in another run of the program, in which nothing was decoded in the same order.</summary>
+        [Theory]
+        [InlineData(ExecutionMode.Automatic)]
+        [InlineData(ExecutionMode.Compile)]
+        [InlineData(ExecutionMode.Interpret)]
+        public void CanBeWrittenAndRead(ExecutionMode mode)
+        {
+            GlulxMachine expected = Start(mode);
+
+            foreach (string test in Tests)
+            {
+                EngineComparison.Play(expected, test, long.MaxValue);
+
+                GlulxGame other = LoadAgain();
+                GlulxMachine machine = new(other, mode);
+
+                EngineComparison.Play(machine, null, long.MaxValue);
+                EngineComparison.Play(machine, "acceleration", long.MaxValue);
+
+                machine.Restore(MachineState.FromBytes(other, expected.Capture().ToBytes()));
+                EngineComparison.AssertSame(expected, machine);
+
+                EngineComparison.Play(expected, "all", long.MaxValue);
+                EngineComparison.Play(machine, "all", long.MaxValue);
+                EngineComparison.AssertSame(expected, machine);
+            }
+        }
+
+        [Fact]
+        public void DamagedStatesAreRefused()
+        {
+            GlulxMachine machine = Start(ExecutionMode.Interpret);
+
+            EngineComparison.Play(machine, "all", long.MaxValue);
+
+            byte[] bytes = machine.Capture().ToBytes();
+
+            for (int length = 0; length < bytes.Length; length += 1 + bytes.Length / 50)
+            {
+                Assert.Throws<GlulxException>(() => MachineState.FromBytes(game, bytes[..length]));
+            }
+        }
+
+        private static GlulxGame LoadAgain() => GlulxGame.Load(Path.Combine(AppContext.BaseDirectory, "Stories", "glulxercise.ulx"));
+
         private GlulxMachine Start(ExecutionMode mode)
         {
             GlulxMachine machine = new(game, mode);
