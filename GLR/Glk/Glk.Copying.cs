@@ -44,6 +44,7 @@ namespace GLR
 
             foreach (GlkWindow window in windowCopies.Values)
             {
+                window.Glk = this;
                 window.UpdateReferences(windowCopies);
             }
 

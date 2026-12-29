@@ -8,7 +8,6 @@ namespace GLR
         private List<GlkRun> runs = [];
         private StringBuilder currentRun = new();
 
-        private GlkStyle style;
 
         // of a text grid
         private Cell[] cells = [];
@@ -30,6 +29,9 @@ namespace GLR
         public uint Rock { get; }
 
         public GlkWindowKind Kind { get; }
+
+        /// <summary>The style that text is printed in now.</summary>
+        public GlkStyle Style { get; private set; }
 
         /// <summary>The size in characters, as the game arranged it.</summary>
         public int Width { get; private set; }
@@ -68,6 +70,9 @@ namespace GLR
         public string InitialLine => LineRequest?.InitialText ?? "";
 
         internal GlkWindowStream Stream { get; set; }
+
+        /// <summary>What it belongs to.</summary>
+        internal Glk? Glk { get; set; }
 
         internal GlkPair? Parent { get; set; }
 
@@ -156,10 +161,10 @@ namespace GLR
 
         internal void SetStyle(GlkStyle newStyle)
         {
-            if (newStyle != style)
+            if (newStyle != Style)
             {
                 EndRun();
-                style = newStyle;
+                Style = newStyle;
             }
         }
 
@@ -168,6 +173,7 @@ namespace GLR
             if (Kind == GlkWindowKind.TextBuffer)
             {
                 Append(currentRun, character);
+                Glk?.TextPrinted?.Invoke(this, character);
             }
             else if (Kind == GlkWindowKind.TextGrid)
             {
@@ -195,7 +201,7 @@ namespace GLR
         /// <summary>Shows a line that the player typed.</summary>
         internal void EchoLine(string line)
         {
-            GlkStyle before = style;
+            GlkStyle before = Style;
 
             Stream.SetStyle(GlkStyle.Input);
 
@@ -231,7 +237,7 @@ namespace GLR
                 writer.Write((int)run.Style);
             });
 
-            writer.Write((int)style);
+            writer.Write((int)Style);
 
             writer.WriteList(cells, cell =>
             {
@@ -282,7 +288,7 @@ namespace GLR
             WasCleared = reader.ReadBoolean();
 
             runs = [.. reader.ReadList(() => new GlkRun(reader.ReadString(), (GlkStyle)reader.ReadInt32()))];
-            style = (GlkStyle)reader.ReadInt32();
+            Style = (GlkStyle)reader.ReadInt32();
 
             cells = reader.ReadList(() => new Cell(reader.ReadUInt32(), (GlkStyle)reader.ReadByte()));
             cursorX = reader.ReadInt32();
@@ -316,7 +322,7 @@ namespace GLR
 
             if (cursorY < Height)
             {
-                cells[cursorY * Width + cursorX] = new Cell(character, style);
+                cells[cursorY * Width + cursorX] = new Cell(character, Style);
             }
 
             cursorX++;
@@ -326,7 +332,7 @@ namespace GLR
         {
             if (currentRun.Length > 0)
             {
-                runs.Add(new GlkRun(currentRun.ToString(), style));
+                runs.Add(new GlkRun(currentRun.ToString(), Style));
                 currentRun.Clear();
             }
         }

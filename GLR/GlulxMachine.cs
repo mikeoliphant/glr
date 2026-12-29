@@ -167,6 +167,7 @@ namespace GLR
             stackPointer = 0;
             framePointer = 0;
             callerCount = 0;
+            tracedCalls.Clear();
             ioSystem = IOSystem.None;
             ioRock = 0;
             stringTable = Game.StringTable;
@@ -516,6 +517,11 @@ namespace GLR
             localsStart = framePointer + function.LocalsStart;
             stackPointer += (uint)frame.Length;
             valuesStart = stackPointer;
+
+            if (tracesCalls)
+            {
+                TraceCall(function.Address);
+            }
 
             if (function.TakesStackArguments)
             {

@@ -29,6 +29,8 @@ while (machine.Run() == StopReason.Input)
 - `Capture` takes a snapshot of a machine, and `Restore` sets it or another machine of the same game to it, for example to try something out
   in a copy. Snapshots share what didn't change, so they are quick and small.
 - `MachineState.ToBytes` and `FromBytes` keep a snapshot in a file, to go on in another run of the program exactly where it was.
+- `Glk.TextPrinted` is called for each character printed, and `GetCalls` then tells which functions of the game are running, to find out what
+  printed it. With `TracesCalls`, it also tells which of them were called since a snapshot was restored.
 - `SeedRandom` makes the random numbers the same each time, for tests.
 
 `GLR.ConsoleApp` plays a game in the console:

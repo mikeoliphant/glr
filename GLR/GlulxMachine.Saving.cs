@@ -75,6 +75,7 @@ namespace GLR
 
             stackPointer = (uint)state.State.Stack.Length;
             callerCount = 0;
+            tracedCalls.Clear();
             returnFrame = NoFrame;
 
             undoStates.Clear();
@@ -165,6 +166,7 @@ namespace GLR
 
             stackPointer = (uint)state.Stack.Length;
             callerCount = 0;
+            tracedCalls.Clear();
 
             PutBackProtected(kept);
         }

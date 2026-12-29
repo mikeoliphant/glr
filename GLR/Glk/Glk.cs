@@ -52,6 +52,12 @@ namespace GLR
         /// <summary>Where the game's files are. In memory, unless this is set.</summary>
         public IGlkFiles Files { get; set; } = new MemoryFiles();
 
+        /// <summary>
+        /// Called for each character that's printed in a text buffer, while the machine is running: <see cref="GlulxMachine.GetCalls"/> then
+        /// says what printed it. Not part of a state.
+        /// </summary>
+        public Action<GlkWindow, uint>? TextPrinted { get; set; }
+
         /// <summary>The size in characters of the space for all windows together.</summary>
         public int ScreenWidth { get; private set; } = 80;
 

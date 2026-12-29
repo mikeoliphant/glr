@@ -525,7 +525,7 @@ namespace GLR
                 return 0;
             }
 
-            GlkWindow window = new(++lastId, rock, (GlkWindowKind)kind, ++lastId);
+            GlkWindow window = new(++lastId, rock, (GlkWindowKind)kind, ++lastId) { Glk = this };
 
             AddWindow(window);
 
